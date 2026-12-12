@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { AlurKerjaView } from './components/AlurKerjaView';
 import { DetailDrawer, type DrawerSelection } from './components/DetailDrawer';
+import { GameView } from './game/components/GameView';
 import { KantorAiView } from './components/KantorAiView';
 import { KatalogView } from './components/KatalogView';
 import { OrganisasiView } from './components/OrganisasiView';
@@ -19,7 +20,8 @@ type PortalTab =
   | 'inv'
   | 'aset'
   | 'dokumen'
-  | 'alur';
+  | 'alur'
+  | 'game';
 
 const PORTAL_TABS: Array<{ id: PortalTab; label: string }> = [
   { id: 'kantor', label: 'Kantor AI & Sistem Kerja' },
@@ -30,6 +32,7 @@ const PORTAL_TABS: Array<{ id: PortalTab; label: string }> = [
   { id: 'aset', label: 'Katalog 160 Aset' },
   { id: 'dokumen', label: 'Dokumen & Arsip' },
   { id: 'alur', label: 'Alur Kerja' },
+  { id: 'game', label: '🎮 Game Belajar Investasi' },
 ];
 
 function getWibClockText(): string {
@@ -285,6 +288,7 @@ export default function App() {
         {activeTab === 'aset' && <KatalogView />}
         {activeTab === 'dokumen' && <PustakaDokumenView />}
         {activeTab === 'alur' && <AlurKerjaView />}
+        {activeTab === 'game' && <GameView />}
       </main>
 
       <footer className="border-t border-[#22365c] bg-[#0b1220] px-5 py-3.5 text-center text-xs text-[#9fb0d0]">
