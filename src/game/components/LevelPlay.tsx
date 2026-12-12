@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import type { Decision, Level } from '../types';
 import { TIERS, tierOf } from '../types';
 import { ALL_LEVELS, getLevel } from '../data';
+import { lengkapiLevel } from '../data/generator';
+import { useLiveMarket } from '../hooks/useLiveMarket';
+import type { Instrument } from '../engine/market';
 import type { Progress, LevelResult } from '../hooks/useProgress';
 
 interface Ans {
@@ -36,7 +39,13 @@ export function LevelPlay({ progress, onSelesai }: { progress: Progress; onSeles
   const [jawab, setJawab] = useState<Record<string, Ans>>({});
   const [tersimpan, setTersimpan] = useState(false);
 
-  const level: Level | undefined = getLevel(aktif);
+  // Snapshot pasar dibekukan saat level dibuka: tes live memakai kondisi pasar pada saat itu.
+  const { snap } = useLiveMarket(1500);
+  const [beku, setBeku] = useState<{ list: Instrument[]; tick: number } | null>(null);
+  const level: Level | undefined = useMemo(() => {
+    const dasar = getLevel(aktif);
+    return dasar ? lengkapiLevel(dasar, beku?.list, beku?.tick) : undefined;
+  }, [aktif, beku]);
   const terbuka = (n: number) => n === 1 || !!progress[n - 1]?.lulus;
   const tersedia = ALL_LEVELS.length;
   const lulusCount = Object.values(progress).filter((r) => r.lulus).length;
@@ -58,6 +67,7 @@ export function LevelPlay({ progress, onSelesai }: { progress: Progress; onSeles
   }, [level, jawab]);
 
   const pilihLevel = (n: number) => {
+    setBeku(snap ? { list: snap.instrumen, tick: snap.tick } : null);
     setAktif(n);
     setJawab({});
     setTersimpan(false);

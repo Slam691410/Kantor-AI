@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Instrument, MarketEvent, SektorId } from '../engine/market';
 import { KIND_LABEL, SEKTOR, metrik } from '../engine/market';
-import { ekuitas, nilaiSaham, rp, LOT, type Port } from '../engine/portfolio';
+import { ekuitas, nilaiSaham, rp, type Port } from '../engine/portfolio';
+import { nilaiLot } from '../engine/market';
 
 type Tab = 'laporan' | 'sektor' | 'berita' | 'portofolio';
 
@@ -131,7 +132,7 @@ function Sektor({ list, sektorIdx, onPick }: { list: Instrument[]; sektorIdx: Re
     if (c.length < 21) return 0;
     return c[c.length - 1].c / c[c.length - 21].c - 1;
   };
-  const globals = list.filter((x) => x.kind === 'global' || x.kind === 'indeks' || x.kind === 'komoditas' || x.kind === 'kripto' || x.kind === 'kurs');
+  const globals = list.filter((x) => x.kind === 'global' || x.kind === 'indeks' || x.kind === 'komoditas' || x.kind === 'kripto' || x.kind === 'forex');
   return (
     <div className="grid md:grid-cols-2 gap-4">
       <div>
@@ -151,7 +152,7 @@ function Sektor({ list, sektorIdx, onPick }: { list: Instrument[]; sektorIdx: Re
         <p className="text-[11.5px] text-[#7f93b8] mt-2">Sektor yang menguat saat risiko global naik biasanya defensif (konsumsi, kesehatan). Sektor siklikal (properti, tambang) sensitif bunga & komoditas.</p>
       </div>
       <div>
-        <h4 className="text-[13px] font-semibold text-[#e8eefc] mb-2">Global: sektor, indeks, komoditas, kripto, kurs</h4>
+        <h4 className="text-[13px] font-semibold text-[#e8eefc] mb-2">Global: sektor, indeks, komoditas, kripto, forex</h4>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead className="text-[#9fb0d0] text-left">
@@ -168,7 +169,7 @@ function Sektor({ list, sektorIdx, onPick }: { list: Instrument[]; sektorIdx: Re
                 return (
                   <tr key={x.kode} className="border-b border-[#1c2b48]">
                     <td className="py-1 pr-2"><button type="button" onClick={() => onPick(x.kode)} className="text-left text-[#e8eefc] hover:text-[#38bdf8] cursor-pointer"><b>{x.kode}</b> <span className="text-[#7f93b8]">{KIND_LABEL[x.kind]}</span></button></td>
-                    <td className="pr-2 text-right font-mono">{x.kind === 'makro' ? x.harga.toFixed(2) : fmtN(x.harga, x.kind === 'kurs' ? 0 : 2)}</td>
+                    <td className="pr-2 text-right font-mono">{x.kind === 'makro' ? x.harga.toFixed(2) : fmtN(x.harga, x.kind === 'forex' ? 0 : 2)}</td>
                     <td className={`pr-2 text-right font-mono ${colorPct(day)}`}>{pct(day)}</td>
                     <td className={`pr-2 text-right font-mono ${colorPct(change20(x))}`}>{pct(change20(x))}</td>
                   </tr>
@@ -209,7 +210,7 @@ function Portofolio({ list, port }: { list: Instrument[]; port: Port }) {
   const nilai = nilaiSaham(list, port);
   const unreal = Object.values(port.posisi).reduce((a, p) => {
     const x = list.find((i) => i.kode === p.kode);
-    return a + (x ? (x.harga - p.avg) * p.lot * LOT : 0);
+    return a + (x ? nilaiLot(list, x, x.harga, p.lot) - nilaiLot(list, x, p.avg, p.lot) : 0);
   }, 0);
   const ret = eq / port.modalAwal - 1;
   return (

@@ -93,8 +93,10 @@ export function L(
   tujuan: string,
   materi: string[],
   keputusan: Decision[],
-  opsi?: { syarat?: number; xp?: number; tantangan?: string },
+  opsi?: { tantangan?: string },
 ): Level {
+  // Aturan tunggal untuk seluruh 183 level: ujian (kelipatan 10 dan level 183) = 100 XP & lulus 70%; lainnya = 60 XP & lulus 60%.
+  const ujian = nomor % 10 === 0 || nomor === 183; // ujian akhir (Expert) juga 100 XP & lulus 70%
   const tier = tierOf(nomor).id;
   return {
     id: `L${String(nomor).padStart(3, '0')}`,
@@ -104,8 +106,8 @@ export function L(
     tujuan,
     materi,
     keputusan,
-    syaratLulus: opsi?.syarat ?? 0.6,
-    xp: opsi?.xp ?? (nomor % 10 === 0 ? 100 : 60),
+    syaratLulus: ujian ? 0.7 : 0.6,
+    xp: ujian ? 100 : 60,
     tantangan: opsi?.tantangan,
   };
 }

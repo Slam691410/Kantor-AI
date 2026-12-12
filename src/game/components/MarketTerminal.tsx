@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveMarket } from '../hooks/useLiveMarket';
 import { usePortfolio } from '../hooks/usePortfolio';
 import { deteksiPola, ema, macd, rsi, sma, stochastic } from '../engine/indicators';
-import { KIND_LABEL, tickSize, type Instrument } from '../engine/market';
-import { batalkanOrder, kirimOrder, prosesTick, rp, type Catatan, LOT } from '../engine/portfolio';
+import { KIND_LABEL, isTradable, nilaiLot, type Instrument } from '../engine/market';
+import { batalkanOrder, feeBeli, feeJual, fmtHarga, kirimOrder, prosesTick, rp, type Catatan } from '../engine/portfolio';
 import { CandleChart, type SubPanel } from './CandleChart';
 import { MarketPanels } from './MarketPanels';
 
@@ -18,10 +18,18 @@ const pct = (v: number) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(2)}%`;
 const warnaPct = (v: number) => (v >= 0 ? 'text-[#34d399]' : 'text-[#f87171]');
 const GRUP: Array<{ id: string; label: string; test: (x: Instrument) => boolean }> = [
   { id: 'saham', label: 'Saham BEI (fiktif)', test: (x) => x.kind === 'saham' },
-  { id: 'indeks', label: 'Indeks', test: (x) => x.kind === 'indeks' },
-  { id: 'global', label: 'Sektor & Indeks Global', test: (x) => x.kind === 'global' },
-  { id: 'komo', label: 'Komoditas, Kripto, Kurs, Makro', test: (x) => ['komoditas', 'kripto', 'kurs', 'makro'].includes(x.kind) },
+  { id: 'indeks', label: 'Indeks & Sektor Global', test: (x) => x.kind === 'indeks' || x.kind === 'global' },
+  { id: 'obli', label: 'Obligasi & SBN', test: (x) => x.kind === 'obligasi' },
+  { id: 'reksa', label: 'Reksa Dana', test: (x) => x.kind === 'reksa' },
+  { id: 'komo', label: 'Komoditas', test: (x) => x.kind === 'komoditas' },
+  { id: 'kripto', label: 'Kripto', test: (x) => x.kind === 'kripto' },
+  { id: 'forex', label: 'Forex (kurs)', test: (x) => x.kind === 'forex' },
+  { id: 'makro', label: 'Makro', test: (x) => x.kind === 'makro' },
 ];
+/** Jumlah desimal harga sesuai tick size instrumen. */
+const desimal = (tick: number) => (tick >= 1 ? 0 : tick >= 0.1 ? 1 : tick >= 0.01 ? 2 : tick >= 0.001 ? 3 : 4);
+const fmtPx = (i: Instrument, v: number) => v.toLocaleString('id-ID', { minimumFractionDigits: desimal(i.tick), maximumFractionDigits: desimal(i.tick) });
+const roundTick = (v: number, t: number) => Math.round(v / t) * t;
 
 export function MarketTerminal() {
   const { snap, err } = useLiveMarket(1500);
@@ -54,7 +62,7 @@ export function MarketTerminal() {
     const fired = ubah((p) => prosesTick(snap.instrumen, p));
     if (fired.length) {
       setFeed((f) => [
-        ...fired.map((t) => ({ id: ++feedId.current, ok: true, pesan: `${t.sumber}: ${t.sisi} ${t.lot} lot ${t.kode} @ ${rp(t.harga)}`, catatan: t.catatan })),
+        ...fired.map((t) => ({ id: ++feedId.current, ok: true, pesan: `${t.sumber}: ${t.sisi} ${t.lot} lot ${t.kode} @ ${fmtHarga(t.quote, t.harga, t.unit)}`, catatan: t.catatan })),
         ...f,
       ].slice(0, 15));
     }
@@ -63,13 +71,13 @@ export function MarketTerminal() {
   const pushFeed = (item: Omit<FeedItem, 'id'>) => setFeed((f) => [{ id: ++feedId.current, ...item }, ...f].slice(0, 15));
 
   const kirim = () => {
-    if (!x || x.kind !== 'saham') return;
+    if (!x || !isTradable(x)) return;
     const lot = Number(lotStr);
-    const harga = tipe === 'market' ? undefined : Number(hargaStr.replace(/\D/g, ''));
+    const harga = tipe === 'market' ? undefined : Number(hargaStr);
     const ref = tipe === 'market' ? x.harga : harga ?? x.harga;
-    const t = tickSize(ref);
-    const stop = pakaiStop && sisi === 'beli' ? Math.round((ref * (1 - Number(stopPct) / 100)) / t) * t : undefined;
-    const target = pakaiTarget && sisi === 'beli' ? Math.round((ref * (1 + Number(targetPct) / 100)) / t) * t : undefined;
+    const t = x.tick;
+    const stop = pakaiStop && sisi === 'beli' ? roundTick(ref * (1 - Number(stopPct) / 100), t) : undefined;
+    const target = pakaiTarget && sisi === 'beli' ? roundTick(ref * (1 + Number(targetPct) / 100), t) : undefined;
     const hasil = ubah((p) => kirimOrder(list, p, { kode: x.kode, sisi, lot, tipe, harga, stop, target }));
     pushFeed({ ok: hasil.ok, pesan: hasil.pesan, catatan: hasil.catatan });
   };
@@ -98,7 +106,8 @@ export function MarketTerminal() {
   const ihsg = list.find((i) => i.kode === 'IHSG')!;
   const ihsgDay = ihsg.harga / ihsg.prevClose - 1;
   const orderLot = Number(lotStr) || 0;
-  const estNilai = orderLot * LOT * (tipe === 'market' ? x.harga : Number(hargaStr) || x.harga);
+  const estNilai = nilaiLot(list, x, tipe === 'market' ? x.harga : Number(hargaStr) || x.harga, orderLot);
+  const tradable = isTradable(x);
   const aktifOrder = port.orders.filter((o) => o.status === 'aktif');
   const posisi = Object.values(port.posisi);
 
@@ -130,7 +139,7 @@ export function MarketTerminal() {
                       <span className="block text-[10.5px] text-[#7f93b8] truncate max-w-[110px]">{i.nama}</span>
                     </span>
                     <span className="text-right">
-                      <span className="block text-[12px] font-mono text-[#e8eefc]">{i.kind === 'makro' ? i.harga.toFixed(2) : i.harga.toLocaleString('id-ID', { maximumFractionDigits: i.kind === 'saham' ? 0 : 2 })}</span>
+                      <span className="block text-[12px] font-mono text-[#e8eefc]">{fmtPx(i, i.harga)}</span>
                       <span className={`block text-[10.5px] font-mono ${warnaPct(d)}`}>{pct(d)}</span>
                     </span>
                   </button>
@@ -150,7 +159,7 @@ export function MarketTerminal() {
                 <p className="text-[12px] text-[#9fb0d0] max-w-[520px]">{x.desk}</p>
               </div>
               <div className="text-right">
-                <div className="text-[26px] font-bold font-mono text-[#e8eefc]">{x.kind === 'makro' ? x.harga.toFixed(2) : x.harga.toLocaleString('id-ID', { maximumFractionDigits: x.kind === 'saham' ? 0 : 2 })} <span className="text-[13px] text-[#9fb0d0]">{x.unit}</span></div>
+                <div className="text-[26px] font-bold font-mono text-[#e8eefc]">{fmtPx(x, x.harga)} <span className="text-[13px] text-[#9fb0d0]">{x.unit}</span></div>
                 <div className={`font-mono text-[13px] ${warnaPct(day)}`}>{pct(day)} hari ini</div>
               </div>
             </div>
@@ -160,7 +169,7 @@ export function MarketTerminal() {
                 ['Tertinggi', x.hi.toLocaleString('id-ID', { maximumFractionDigits: 2 })],
                 ['Terendah', x.lo.toLocaleString('id-ID', { maximumFractionDigits: 2 })],
                 ['Volume kumulatif', x.volTotal.toLocaleString('id-ID') + ' lot'],
-                ['Spread bid-offer', x.kind === 'saham' ? `${rp(spread)} (${spreadPct.toFixed(2)}%)` : '–'],
+                ['Spread bid-offer', tradable ? `${fmtPx(x, spread)} (${spreadPct.toFixed(3)}%)` : '–'],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-md bg-[#0b1220] border border-[#22365c] px-2 py-1.5">
                   <div className="text-[#7f93b8]">{k}</div>
@@ -212,9 +221,9 @@ export function MarketTerminal() {
 
         {/* Kanan: order book, tiket, umpan balik */}
         <aside className="space-y-4">
-          {x.kind === 'saham' && (
+          {tradable && (
             <div className="rounded-xl border border-[#22365c] bg-[#111c33] p-3">
-              <h4 className="text-[13px] font-semibold text-[#e8eefc] mb-2">Order book (5 level)</h4>
+              <h4 className="text-[13px] font-semibold text-[#e8eefc] mb-2">Order book (5 level) · {x.kode}</h4>
               <div className="grid grid-cols-2 gap-2 text-[11.5px] font-mono">
                 <div>
                   <div className="text-[#7f93b8] font-sans mb-1">Bid (beli)</div>
@@ -229,12 +238,12 @@ export function MarketTerminal() {
                   ))}
                 </div>
               </div>
-              <p className="text-[10.5px] text-[#7f93b8] mt-2">Lot = 100 lembar. Spread lebar = likuiditas rendah → gunakan limit order.</p>
+              <p className="text-[10.5px] text-[#7f93b8] mt-2">Satuan: {x.satuanLot}. Spread lebar = likuiditas rendah → gunakan limit order.</p>
             </div>
           )}
 
           <div className="rounded-xl border border-[#22365c] bg-[#111c33] p-3 space-y-2.5 text-[12.5px]">
-            <h4 className="text-[13px] font-semibold text-[#e8eefc]">Tiket order {x.kind === 'saham' ? '' : '(saham saja)'}</h4>
+            <h4 className="text-[13px] font-semibold text-[#e8eefc]">Tiket order {tradable ? `· ${x.satuanLot}` : '(hanya pengamatan)'}</h4>
             <div className="grid grid-cols-2 gap-1.5">
               <button type="button" onClick={() => setSisi('beli')} className={`py-1.5 rounded-md font-semibold cursor-pointer ${sisi === 'beli' ? 'bg-[#34d399] text-[#06222f]' : 'bg-[#182845] text-[#cfe0ff] border border-[#22365c]'}`}>BELI</button>
               <button type="button" onClick={() => setSisi('jual')} className={`py-1.5 rounded-md font-semibold cursor-pointer ${sisi === 'jual' ? 'bg-[#f87171] text-[#2a0a0a]' : 'bg-[#182845] text-[#cfe0ff] border border-[#22365c]'}`}>JUAL</button>
@@ -249,12 +258,12 @@ export function MarketTerminal() {
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="text-[#9fb0d0]">Jumlah (lot)</span>
+                <span className="text-[#9fb0d0]">Jumlah ({x.satuanLot.split(' = ')[0]})</span>
                 <input value={lotStr} onChange={(e) => setLotStr(e.target.value.replace(/\D/g, ''))} className="mt-0.5 w-full rounded-md bg-[#0b1220] border border-[#22365c] px-2 py-1.5 text-[#e8eefc] font-mono" />
               </label>
               <label className="block">
                 <span className="text-[#9fb0d0]">Harga {tipe === 'market' ? '(otomatis)' : ''}</span>
-                <input disabled={tipe === 'market'} value={tipe === 'market' ? x.harga.toLocaleString('id-ID') : hargaStr} onChange={(e) => setHargaStr(e.target.value.replace(/\D/g, ''))} placeholder={String(x.harga)} className="mt-0.5 w-full rounded-md bg-[#0b1220] border border-[#22365c] px-2 py-1.5 text-[#e8eefc] font-mono disabled:opacity-60" />
+                <input disabled={tipe === 'market'} value={tipe === 'market' ? fmtPx(x, x.harga) : hargaStr} onChange={(e) => setHargaStr(e.target.value.replace(/[^\d.]/g, ''))} placeholder={fmtPx(x, x.harga)} className="mt-0.5 w-full rounded-md bg-[#0b1220] border border-[#22365c] px-2 py-1.5 text-[#e8eefc] font-mono disabled:opacity-60" />
               </label>
             </div>
             {sisi === 'beli' && (
@@ -264,8 +273,8 @@ export function MarketTerminal() {
                 {!pakaiStop && <p className="text-[#f8b4b4]">Tanpa stop loss, sistem akan memberi peringatan.</p>}
               </div>
             )}
-            <div className="text-[#9fb0d0] text-[12px]">Estimasi nilai: <b className="text-[#e8eefc]">{rp(estNilai)}</b> · fee ±{((sisi === 'beli' ? 0.15 : 0.25)).toFixed(2)}%</div>
-            <button type="button" onClick={kirim} disabled={x.kind !== 'saham'} className="w-full py-2 rounded-md bg-[#38bdf8] text-[#06222f] font-semibold disabled:opacity-40 cursor-pointer">Kirim order {sisi === 'beli' ? 'beli' : 'jual'} {x.kode}</button>
+            <div className="text-[#9fb0d0] text-[12px]">Estimasi nilai: <b className="text-[#e8eefc]">{rp(estNilai)}</b> · fee ±{((sisi === 'beli' ? feeBeli(x.kind) : feeJual(x.kind)) * 100).toFixed(2)}%</div>
+            <button type="button" onClick={kirim} disabled={!tradable} className="w-full py-2 rounded-md bg-[#38bdf8] text-[#06222f] font-semibold disabled:opacity-40 cursor-pointer">Kirim order {sisi === 'beli' ? 'beli' : 'jual'} {x.kode}</button>
             <div className="flex justify-between text-[11.5px] text-[#7f93b8]">
               <span>Kas: <b className="text-[#e8eefc]">{rp(port.kas)}</b></span>
               <button type="button" onClick={reset} className="underline cursor-pointer">Reset portofolio</button>
@@ -294,7 +303,7 @@ export function MarketTerminal() {
             {aktifOrder.length === 0 && <p className="text-[#9fb0d0]">Tidak ada order tertunda.</p>}
             {aktifOrder.map((o) => (
               <div key={o.id} className="flex items-center justify-between gap-2">
-                <span>{o.tipe} {o.sisi} {o.lot} lot {o.kode} @ {rp(o.harga)}</span>
+                <span>{o.tipe} {o.sisi} {o.lot} lot {o.kode} @ {fmtHarga(o.quote, o.harga, o.unit)}</span>
                 <button type="button" onClick={() => ubah((p) => batalkanOrder(p, o.id))} className="text-[#f8b4b4] underline cursor-pointer">batal</button>
               </div>
             ))}
