@@ -544,8 +544,11 @@ const LIVE: Fam[] = [liveStop, liveMA, liveSupport, liveSpread, livePosisi, live
 const statisUntuk = (n: number): Fam[] =>
   n <= 60 ? STATIS_DASAR : n <= 95 ? STATIS_MENENGAH : n <= 130 ? STATIS_MAHIR : n <= 160 ? STATIS_PROF : STATIS_EXPERT;
 
-/** Jumlah tes yang dihasilkan generator per level: 6 (level 1–4: 5) sehingga total 1461. */
-export const JUMLAH_GENERATOR = (n: number) => (n <= 4 ? 5 : 6);
+/**
+ * Jumlah tes generator per level. Total naratif + generator = 1461:
+ * L1–3 = 7 tes, L4–182 = 8 tes, L183 = 8 tes (183×8 − 3 = 1461).
+ */
+export const JUMLAH_GENERATOR = (n: number) => (n <= 3 || n === 183 ? 5 : 6);
 const LIVE_PER_LEVEL = 2;
 
 /**
