@@ -124,8 +124,12 @@ placeholder (`REPLACE_WITH_…`) — jangan pernah mengisi nilai proyek nyata ke
 4. **Pemindaian rahasia.** `npm run scan:secrets` memindai file terlacak
    serta file untracked yang tidak diabaikan; `npm run test:secret-scan` menguji deteksi
    positif dengan fixture sintetis yang dihapus otomatis. Pola `AIza…`, private key,
-   dan kredensial tertanam menggagalkan pemeriksaan (T-01/T-15). Untuk audit seluruh
-   riwayat Git, jalankan Gitleaks dengan checkout riwayat penuh.
+   dan kredensial tertanam menggagalkan pemeriksaan (T-01/T-15). Template workflow
+   `ci/secret-scan.yml` menjalankan tes, scan, dan Gitleaks untuk push/PR, jadwal harian,
+   serta pemicu manual. GitHub Actions hanya memuat workflow dari `.github/workflows`;
+   template ini **belum aktif** karena koneksi GitHub saat ini tidak memiliki izin `workflows`.
+   Aktifkan lewat UI GitHub setelah izin tersedia. Gitleaks memindai riwayat penuh; temuan
+   historis tetap perlu ditangani melalui rotasi dan pembersihan riwayat.
 5. **Rahasia server** (`GEMINI_API_KEY`, `RESEND_API_KEY`, dll.) hanya via environment
    (`.env` lokal / Vercel / Supabase Vault). `.env` diabaikan Git; config Firebase yang
    dilacak harus tetap berupa placeholder.
