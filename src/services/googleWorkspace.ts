@@ -6,7 +6,41 @@ import {
   signInWithPopup,
   type User,
 } from '@firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import firebaseConfigFile from '../../firebase-applet-config.json';
+
+// Konfigurasi Firebase diambil dari environment (VITE_FIREBASE_*) agar nilai
+// client config tidak perlu disimpan di sumber. firebase-applet-config.json
+// tetap dilacak Git tetapi hanya berisi placeholder. Catatan: Vite menyematkan
+// VITE_* ke bundle browser; API key Firebase bukan kredensial rahasia dan wajib
+// dibatasi di Google Cloud Console. Jangan pernah taruh private key/service account di sini.
+const env = import.meta.env as Record<string, string | undefined>;
+
+const firebaseConfig = {
+  projectId: env.VITE_FIREBASE_PROJECT_ID || firebaseConfigFile.projectId,
+  appId: env.VITE_FIREBASE_APP_ID || firebaseConfigFile.appId,
+  apiKey: env.VITE_FIREBASE_API_KEY || firebaseConfigFile.apiKey,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfigFile.authDomain,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || firebaseConfigFile.storageBucket,
+  messagingSenderId:
+    env.VITE_FIREBASE_MESSAGING_SENDER_ID || firebaseConfigFile.messagingSenderId,
+  measurementId: env.VITE_FIREBASE_MEASUREMENT_ID || firebaseConfigFile.measurementId || '',
+  oAuthClientId: env.VITE_FIREBASE_OAUTH_CLIENT_ID || firebaseConfigFile.oAuthClientId,
+  recaptchaSiteKey: firebaseConfigFile.recaptchaSiteKey || '',
+};
+
+const REQUIRED_FIREBASE_CONFIG = [
+  firebaseConfig.apiKey,
+  firebaseConfig.projectId,
+  firebaseConfig.appId,
+  firebaseConfig.authDomain,
+  firebaseConfig.storageBucket,
+  firebaseConfig.messagingSenderId,
+];
+
+export const isFirebaseConfigured = (): boolean =>
+  REQUIRED_FIREBASE_CONFIG.every(
+    (value) => Boolean(value) && !value!.startsWith('REPLACE_WITH_')
+  );
 
 export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/meetings.space.created',
@@ -24,6 +58,14 @@ let _provider: GoogleAuthProvider | null = null;
 
 function getAuthInstance() {
   if (!_auth) {
+    if (!isFirebaseConfigured()) {
+      throw new Error(
+        'Firebase belum dikonfigurasi. Atur VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID, ' +
+          'VITE_FIREBASE_APP_ID, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_STORAGE_BUCKET, ' +
+          'VITE_FIREBASE_MESSAGING_SENDER_ID, dan VITE_FIREBASE_OAUTH_CLIENT_ID di .env ' +
+          '(lihat .env.example) — jangan menulis kunci nyata ke repo.'
+      );
+    }
     const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     _auth = getAuth(app);
   }

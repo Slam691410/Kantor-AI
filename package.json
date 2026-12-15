@@ -12,6 +12,8 @@
     "start": "tsx server.ts",
     "build": "vite build",
     "build:appscript": "node scripts/build-appscript.mjs",
+    "scan:secrets": "node scripts/secret-scan.mjs",
+    "test:secret-scan": "node scripts/test-secret-scan.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

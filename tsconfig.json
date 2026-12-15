@@ -19,5 +19,5 @@
     "noEmit": true,
     "strict": true
   },
-  "exclude": ["dist", "node_modules", "versi-appscript", "public"]
+  "exclude": ["dist", "node_modules", "versi-appscript", "public", "scripts"]
 }

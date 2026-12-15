@@ -97,4 +97,35 @@ Atur Script Properties: `SPREADSHEET_ID`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
 ## Environment
 
 Lihat `.env.example`. Variabel utama: `PORT`, `DATA_DIR`, `GEMINI_API_KEY`,
-`GEMINI_MODEL`, `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAP_ID`, `RESEND_API_KEY`, `MAIL_FROM`.
+`GEMINI_MODEL`, `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAP_ID`, `RESEND_API_KEY`, `MAIL_FROM`,
+`VITE_FIREBASE_*` (login Google Workspace — lihat bagian Keamanan di bawah).
+
+## Keamanan: kunci API & rahasia (T-01)
+
+Repo ini **publik**. Jangan commit private key, service-account JSON, token, password,
+atau rahasia server. `firebase-applet-config.json` dilacak Git, tetapi hanya boleh berisi
+placeholder (`REPLACE_WITH_…`) — jangan pernah mengisi nilai proyek nyata ke berkas itu.
+
+1. **Firebase (login Workspace).** Untuk build lokal/deploy, set `VITE_FIREBASE_*` di `.env`
+   atau environment deployment (daftar di `.env.example`; template config:
+   `firebase-applet-config.example.json`). Tanpa konfigurasi valid, panel Workspace
+   menjelaskan cara mengaturnya dan tidak memulai Firebase Auth.
+2. **Ingat batas client-side.** Semua nilai `VITE_*` disematkan Vite ke bundle browser; `.env`
+   mencegah nilai masuk ke sumber Git, tetapi **tidak menyembunyikannya dari pengguna browser**.
+   Firebase API key adalah identifier proyek/client, bukan kredensial login; batasi key di
+   Google Cloud Console dengan HTTP referrer domain resmi dan API yang diperlukan, serta
+   amankan akses memakai Firebase Auth/Security Rules. Jangan pernah menaruh private key,
+   service-account key, atau rahasia server di `VITE_*`.
+3. **Kunci lama yang pernah ter-commit wajib dianggap bocor.** Kunci Google yang sebelumnya
+   tertanam di `firebase-applet-config.json` dan `versi-appscript/Index.html` perlu dicabut
+   di Google Cloud Console → Credentials. Buat pengganti dengan **Application restrictions**
+   (HTTP referrers: domain resmi saja) dan **API restrictions**. Menghapus dari file tidak
+   mencabut kunci; riwayat Git juga masih dapat memuat versi lama sampai dibersihkan.
+4. **Pemindaian rahasia.** `npm run scan:secrets` memindai file terlacak
+   serta file untracked yang tidak diabaikan; `npm run test:secret-scan` menguji deteksi
+   positif dengan fixture sintetis yang dihapus otomatis. Pola `AIza…`, private key,
+   dan kredensial tertanam menggagalkan pemeriksaan (T-01/T-15). Untuk audit seluruh
+   riwayat Git, jalankan Gitleaks dengan checkout riwayat penuh.
+5. **Rahasia server** (`GEMINI_API_KEY`, `RESEND_API_KEY`, dll.) hanya via environment
+   (`.env` lokal / Vercel / Supabase Vault). `.env` diabaikan Git; config Firebase yang
+   dilacak harus tetap berupa placeholder.
