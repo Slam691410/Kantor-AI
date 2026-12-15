@@ -6,6 +6,7 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { PORTAL_DATA } from './src/data/portalData.ts';
+import { Market } from './src/game/engine/market.ts';
 import { buildOperationalTaskSeed } from './src/data/taskSeed.ts';
 import { buildWorkforceSeed } from './src/data/workforceSeed.ts';
 import type {
@@ -68,6 +69,9 @@ interface AuthedRequest extends Request {
   authUser?: PenggunaRecord;
   authToken?: string;
 }
+
+const liveMarket = new Market(20261212);
+setInterval(() => liveMarket.step(), 1500).unref();
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), process.env.DATA_DIR || 'data');
@@ -1477,6 +1481,20 @@ async function createApp(): Promise<void> {
   });
 
   // Panduan template Markdown milik repo (tidak berisi data operasional pengguna).
+  // Pasar simulasi realtime (bersama untuk semua pengunjung; read-only)
+  app.get('/api/game/market', (_req, res) => {
+    const snap = liveMarket.snapshot();
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      tick: snap.tick,
+      hariKe: snap.hariKe,
+      sektorIdx: snap.sektorIdx,
+      events: snap.events.slice(0, 25),
+      instrumen: snap.instrumen.map((x) => ({ ...x, candles: x.candles.slice(-140) })),
+      serverTime: Date.now(),
+    });
+  });
+
   app.use('/docs', express.static(path.resolve(process.cwd(), 'docs'), { index: false }));
 
   // Rute API yang tidak dikenal harus menjadi 404 JSON, bukan fallback SPA HTML.
