@@ -43,10 +43,24 @@ const result = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
-    'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': '""',
-    'import.meta.env.VITE_GOOGLE_MAP_ID': '""',
-    'import.meta.env.DEV': 'false',
-    'import.meta.env.PROD': 'true',
+    // esbuild IIFE tidak mendukung import.meta. Ganti seluruh env object
+    // dengan nilai aman/empty untuk GAS; Firebase Workspace memakai auth native.
+    'import.meta.env': JSON.stringify({
+      VITE_GOOGLE_MAPS_API_KEY: '',
+      VITE_GOOGLE_MAP_ID: '',
+      VITE_FIREBASE_API_KEY: '',
+      VITE_FIREBASE_PROJECT_ID: '',
+      VITE_FIREBASE_APP_ID: '',
+      VITE_FIREBASE_AUTH_DOMAIN: '',
+      VITE_FIREBASE_STORAGE_BUCKET: '',
+      VITE_FIREBASE_MESSAGING_SENDER_ID: '',
+      VITE_FIREBASE_MEASUREMENT_ID: '',
+      VITE_FIREBASE_OAUTH_CLIENT_ID: '',
+      DEV: false,
+      PROD: true,
+      MODE: 'production',
+      SSR: false,
+    }),
   },
 });
 

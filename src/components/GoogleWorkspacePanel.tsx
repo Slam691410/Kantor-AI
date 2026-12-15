@@ -26,6 +26,7 @@ import {
   exportGoogleSheetFile,
   getCurrentWorkspaceUser,
   getWorkspaceAccessToken,
+  isFirebaseConfigured,
   googleWorkspaceSignIn,
   initWorkspaceAuth,
   listAppDriveFiles,
@@ -133,17 +134,31 @@ export const GoogleWorkspacePanel: React.FC<GoogleWorkspacePanelProps> = ({
       setNeedsAuth(false);
       return;
     }
-    const unsub = initWorkspaceAuth(
-      (u) => {
-        setGoogleUser(u);
-        setNeedsAuth(false);
-      },
-      (u) => {
-        setGoogleUser(u);
-        setNeedsAuth(true);
-      }
-    );
-    return () => unsub();
+    if (!isFirebaseConfigured()) {
+      setNeedsAuth(true);
+      setErrorMsg(
+        'Firebase belum dikonfigurasi. Atur VITE_FIREBASE_* di .env (lihat .env.example) untuk mengaktifkan login Google Workspace.'
+      );
+      return;
+    }
+    try {
+      const unsub = initWorkspaceAuth(
+        (u) => {
+          setGoogleUser(u);
+          setNeedsAuth(false);
+        },
+        (u) => {
+          setGoogleUser(u);
+          setNeedsAuth(true);
+        }
+      );
+      return () => unsub();
+    } catch (err) {
+      setNeedsAuth(true);
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Firebase gagal diinisialisasi. Periksa konfigurasi Workspace.'
+      );
+    }
   }, [gasNative]);
 
   useEffect(() => {
@@ -660,20 +675,31 @@ export const GoogleWorkspacePanel: React.FC<GoogleWorkspacePanelProps> = ({
       {needsAuth ? (
         <div className="bg-[#131f36] border border-[#22365c] rounded-[10px] p-5 text-center space-y-3">
           <div className="text-sm font-bold text-[#e8eefc]">
-            Hubungkan Akun Google Anda untuk Mengakses Layanan Workspace
+            {isFirebaseConfigured()
+              ? 'Hubungkan Akun Google Anda untuk Mengakses Layanan Workspace'
+              : 'Google Workspace belum dikonfigurasi'}
           </div>
-          <p className="text-xs text-[#9fb0d0] max-w-xl mx-auto">
-            Klik tombol di bawah untuk masuk menggunakan akun Google Workspace Anda agar dapat
-            membuat ruang Google Meet, menjadwalkan Google Calendar, membaca &amp; mengirim Gmail,
-            menyimpan laporan ke Google Drive/Docs/Sheets, serta menyinkronkan Google Tasks.
-          </p>
-          <div className="flex justify-center">
-            <GoogleSignInButton
-              onClick={handleGoogleLogin}
-              disabled={signingIn}
-              label={signingIn ? 'Menghubungkan…' : 'Sign in with Google'}
-            />
-          </div>
+          {isFirebaseConfigured() ? (
+            <>
+              <p className="text-xs text-[#9fb0d0] max-w-xl mx-auto">
+                Klik tombol di bawah untuk masuk menggunakan akun Google Workspace Anda agar dapat
+                membuat ruang Google Meet, menjadwalkan Google Calendar, membaca &amp; mengirim Gmail,
+                menyimpan laporan ke Google Drive/Docs/Sheets, serta menyinkronkan Google Tasks.
+              </p>
+              <div className="flex justify-center">
+                <GoogleSignInButton
+                  onClick={handleGoogleLogin}
+                  disabled={signingIn}
+                  label={signingIn ? 'Menghubungkan…' : 'Sign in with Google'}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-[#9fb0d0] max-w-xl mx-auto">
+              Atur variabel VITE_FIREBASE_* di .env lokal atau environment deployment (lihat .env.example).
+              Nilai VITE_* akan masuk ke bundle browser; jangan gunakan untuk private key atau kredensial service account.
+            </p>
+          )}
         </div>
       ) : (
         <>

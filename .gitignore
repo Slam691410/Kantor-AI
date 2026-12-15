@@ -7,6 +7,12 @@ coverage/
 .env
 .env.*
 !.env.example
+# firebase-applet-config.json DILACAK Git tetapi hanya berisi placeholder
+# (T-01). Nilai nyata hanya via VITE_FIREBASE_* di .env / environment Vercel.
+# scripts/secret-scan.mjs menggagalkan commit bila pola kunci nyata muncul.
+# Dokumen induk GIO910 memuat rincian operasional internal; keep lokal,
+# jangan ikut dipublikasikan di repo publik Kantor-AI.
+/docs/GIO910-dokumen-induk-gabungan.md
 # Hanya folder data/ di root (database JSON runtime) — JANGAN pakai `data/`
 # karena akan ikut mengabaikan src/data/ (data portal statis).
 /data/
